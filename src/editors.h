@@ -47,8 +47,10 @@ signals:
 	void closeCurrentEditorRequested();
 	void listOfEditorsChanged();
 	void editorsReordered();
+	void displayNamesChanged();
 
 public slots:
+	void updateDisplayNames();
 	void setCurrentEditorFromAction();
 	void setCurrentEditorFromSender();
 	void closeEditorFromAction();

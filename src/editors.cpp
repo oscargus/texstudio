@@ -201,6 +201,17 @@ void Editors::removeEditor(LatexEditorView *edView, TxsTabWidget *tabWidget)
 	if (b) changes->release();
 }
 
+void Editors::updateDisplayNames()
+{
+	foreach (TxsTabWidget *group, tabGroups) {
+		for (int i = 0; i < group->count(); ++i) {
+			LatexEditorView *view = qobject_cast<LatexEditorView *>(group->widget(i));
+			if (view) group->setTabText(i, view->displayNameForUI());
+		}
+	}
+	emit displayNamesChanged();
+}
+
 bool Editors::containsEditor(LatexEditorView *edView) const
 {
 	return tabGroupIndexFromEditor(edView) >= 0;

@@ -88,6 +88,8 @@ void LatexDocument::setFileNameInternal(const QString &fileName)
 void LatexDocument::setFileNameInternal(const QString &fileName, const QFileInfo& pairedFileInfo)
 {
 	Q_ASSERT(fileName.isEmpty() || pairedFileInfo.isAbsolute());
+	if (parent && this->fileName != fileName && parent->documents.contains(this))
+		parent->invalidateUniqueDocumentNames();
 	this->fileName = fileName;
     //QFileInfo info = getNonSymbolicFileInfo(pairedFileInfo);
     this->fileInfo = pairedFileInfo;
@@ -2189,6 +2191,7 @@ void LatexDocuments::addDocument(LatexDocument *document, bool hidden)
 		}
 	} else {
 		documents.append(document);
+		invalidateUniqueDocumentNames();
         hiddenDocuments.removeAll(document); // make sure to avoid duplicates
 	}
 	connect(document, SIGNAL(updateBibTeXFiles()), SLOT(bibTeXFilesNeedUpdate()));
@@ -2293,6 +2296,7 @@ void LatexDocuments::deleteDocument(LatexDocument *document, bool hidden, bool p
         }
 
         documents.removeAll(document);
+        invalidateUniqueDocumentNames();
         if (document == currentDocument) {
             currentDocument = nullptr;
         }
@@ -2356,6 +2360,7 @@ void LatexDocuments::deleteAllDocuments()
     currentDocument = nullptr;
     hiddenDocuments.clear();
     documents.clear();
+    invalidateUniqueDocumentNames();
 }
 
 void LatexDocuments::requestedClose()
@@ -2387,8 +2392,9 @@ void LatexDocuments::setMasterDocument(LatexDocument *document)
 	}
 	masterDocument = document;
 	if (masterDocument != nullptr) {
-		documents.removeAll(masterDocument);
+		const bool alreadyOpen = documents.removeAll(masterDocument) > 0;
 		documents.prepend(masterDocument);
+		if (!alreadyOpen) invalidateUniqueDocumentNames();
 		// repaint doc
 		foreach (LatexDocument *doc, documents) {
             LatexEditorView *edView = doc->getEditorView();
@@ -2423,6 +2429,44 @@ QList<LatexDocument *> LatexDocuments::getDocuments() const
 {
 	QList<LatexDocument *> docs = documents + hiddenDocuments;
 	return docs;
+}
+
+void LatexDocuments::invalidateUniqueDocumentNames()
+{
+    m_uniqueDocumentNamesValid = false;
+    emit uniqueDocumentNamesInvalidated();
+}
+
+// Build labels for the entire collection once, then reuse them in tabs and menus.
+QString LatexDocuments::uniqueDocumentName(const QString &fileName) const
+{
+    if (!m_uniqueDocumentNamesValid) {
+        m_uniqueDocumentNames.clear();
+        QHash<QString, QStringList> paths;
+        foreach (LatexDocument *doc, documents) {
+            if (doc->getFileName().isEmpty()) continue;
+            const QString path = QDir::cleanPath(QFileInfo(doc->getFileName()).absoluteFilePath());
+            paths.insert(path, path.split('/')); // Count each distinct file only once.
+        }
+        QHash<QString, int> suffixCounts;
+        for (auto it = paths.constBegin(); it != paths.constEnd(); ++it) {
+            const QStringList &parts = it.value();
+            for (int i = parts.size() - 1; i >= 0; --i)
+                ++suffixCounts[parts.mid(i).join('/')];
+        }
+        for (auto it = paths.constBegin(); it != paths.constEnd(); ++it) {
+            const QStringList &parts = it.value();
+            for (int i = parts.size() - 1; i >= 0; --i) {
+                const QString suffix = parts.mid(i).join('/');
+                if (suffixCounts.value(suffix) == 1) {
+                    m_uniqueDocumentNames.insert(it.key(), QDir::toNativeSeparators(suffix));
+                    break;
+                }
+            }
+        }
+        m_uniqueDocumentNamesValid = true;
+    }
+    return m_uniqueDocumentNames.value(QDir::cleanPath(QFileInfo(fileName).absoluteFilePath()));
 }
 
 void LatexDocuments::move(int from, int to)

@@ -297,9 +297,11 @@ Texstudio::Texstudio(QWidget *parent, Qt::WindowFlags flags, QSplashScreen *spla
 	editors->addTabWidget(rightEditors);
 
     connect(&documents, SIGNAL(docToHide(LatexEditorView*)), editors, SLOT(removeEditor(LatexEditorView*)));
+    connect(&documents, SIGNAL(uniqueDocumentNamesInvalidated()), editors, SLOT(updateDisplayNames()), Qt::QueuedConnection);
 	connect(editors, SIGNAL(currentEditorChanged()), SLOT(currentEditorChanged()));
     connect(editors, &Editors::visibleEditorsChanged, this, &Texstudio::visibleEditorsChanged);
 	connect(editors, SIGNAL(listOfEditorsChanged()), SLOT(updateOpenDocumentMenu()));
+	connect(editors, SIGNAL(displayNamesChanged()), SLOT(updateOpenDocumentMenu()));
 	connect(editors, SIGNAL(editorsReordered()), SLOT(onEditorsReordered()));
 	connect(editors, SIGNAL(closeCurrentEditorRequested()), this, SLOT(fileClose()));
     connect(editors, SIGNAL(editorAboutToChangeByTabClick(LatexEditorView*,LatexEditorView*)), this, SLOT(editorAboutToChangeByTabClick(LatexEditorView*,LatexEditorView*)));
@@ -7738,6 +7740,7 @@ void Texstudio::generalOptions()
         QApplication::setOverrideCursor(Qt::WaitCursor);
 
         configManager.editorConfig->settingsChanged();
+        editors->updateDisplayNames();
 
         spellerManager.setDictPaths(configManager.parseDirList(configManager.spellDictDir));
         spellerManager.setDefaultSpeller(configManager.spellLanguage);

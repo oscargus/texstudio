@@ -1358,12 +1358,18 @@ QString LatexEditorView::displayName() const
 }
 
 /*!
- * Returns the displayName() with properly escaped ampersands for UI elements
- * such as tabs and actions.
+ * Returns a UI label with escaped ampersands. Optionally prepend the shortest
+ * path suffix that distinguishes this file from other open documents.
  */
 QString LatexEditorView::displayNameForUI() const
 {
-	return displayName().replace('&', "&&");
+	QString name;
+	if (config->uniqueDocumentNames && editor && !editor->fileName().isEmpty()
+	        && document && document->parent) {
+		name = document->parent->uniqueDocumentName(editor->fileName());
+	}
+	if (name.isEmpty()) name = displayName();
+	return name.replace('&', "&&");
 }
 
 void LatexEditorView::complete(int flags)

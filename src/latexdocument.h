@@ -365,6 +365,8 @@ public:
 	Q_INVOKABLE LatexDocument *getCurrentDocument() const;
 	Q_INVOKABLE LatexDocument *getMasterDocument() const; ///< get explicit master if set
 	Q_INVOKABLE QList<LatexDocument *> getDocuments() const; ///< get all documents (visible&hidden)
+	QString uniqueDocumentName(const QString &fileName) const;
+	void invalidateUniqueDocumentNames();
 
     Q_PROPERTY(LatexDocument *currentDocument READ getCurrentDocument)
     Q_PROPERTY(LatexDocument *masterDocument READ getMasterDocument)
@@ -419,6 +421,7 @@ public:
 
 signals:
 	void masterDocumentChanged(LatexDocument *masterDocument);
+	void uniqueDocumentNamesInvalidated();
 	void aboutToDeleteDocument(LatexDocument *document);
     void docsToLoad(QStringList filenames,QSharedPointer<LatexParser> lp);
 	void docToHide(LatexEditorView *edView);
@@ -433,6 +436,8 @@ public slots:
 
 private:
 	bool m_patchEnabled;
+	mutable bool m_uniqueDocumentNamesValid = false;
+	mutable QHash<QString, QString> m_uniqueDocumentNames;
     QString m_cachingFolder;
 };
 

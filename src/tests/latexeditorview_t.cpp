@@ -3,6 +3,7 @@
 #include "mostQtHeaders.h"
 #include "latexeditorview_t.h"
 #include "latexeditorview.h"
+#include "latexeditorview_config.h"
 #include "latexdocument.h"
 #include "qdocumentcursor.h"
 #include "qdocument.h"
@@ -10,6 +11,82 @@
 #include "testutil.h"
 #include <QtTest/QtTest>
 LatexEditorViewTest::LatexEditorViewTest(LatexEditorView* view): edView(view){}
+
+void LatexEditorViewTest::displayNameForUI_data()
+{
+    QTest::addColumn<QString>("file");
+    QTest::addColumn<QString>("otherFile");
+    QTest::addColumn<bool>("enabled");
+    QTest::addColumn<bool>("hidden");
+    QTest::addColumn<QString>("expected");
+    QTest::newRow("disabled") << "book/main.tex" << "slides/main.tex" << false << false << "main.tex";
+    QTest::newRow("unique") << "book/main.tex" << "slides/intro.tex" << true << false << "main.tex";
+    QTest::newRow("one directory") << "book/main.tex" << "slides/main.tex" << true << false << "book/main.tex";
+    QTest::newRow("shared directories") << "book/chapters/main.tex" << "slides/chapters/main.tex"
+        << true << false << "book/chapters/main.tex";
+    QTest::newRow("ampersands") << "book&notes/main&index.tex" << "slides/main&index.tex"
+        << true << false << "book&&notes/main&&index.tex";
+    QTest::newRow("hidden document") << "book/main.tex" << "slides/main.tex" << true << true << "main.tex";
+    QTest::newRow("same path") << "book/main.tex" << "book/main.tex" << true << false << "main.tex";
+}
+
+void LatexEditorViewTest::displayNameForUI()
+{
+    QFETCH(QString, file);
+    QFETCH(QString, otherFile);
+    QFETCH(bool, enabled);
+    QFETCH(bool, hidden);
+    QFETCH(QString, expected);
+    LatexEditorViewConfig config = *edView->getConfig();
+    config.uniqueDocumentNames = enabled;
+    LatexDocuments documents;
+    LatexDocument other;
+    const QDir base(QDir::temp().absoluteFilePath("txs-display-names"));
+    other.setFileName(base.absoluteFilePath(otherFile));
+    documents.addDocument(&other, hidden);
+    LatexDocument doc;
+    documents.addDocument(&doc);
+    LatexEditorView view(nullptr, &config, &doc);
+    view.editor->setFileName(base.absoluteFilePath(file));
+    doc.setEditorView(&view);
+    QCOMPARE(view.displayNameForUI(), QDir::toNativeSeparators(expected));
+}
+
+void LatexEditorViewTest::displayNameForUIChanges()
+{
+    LatexEditorViewConfig config = *edView->getConfig();
+    config.uniqueDocumentNames = true;
+    LatexDocuments documents;
+    LatexDocument other;
+    const QDir base(QDir::temp().absoluteFilePath("txs-display-names"));
+    LatexDocument doc;
+    documents.addDocument(&doc);
+    LatexEditorView view(nullptr, &config, &doc);
+    view.editor->setFileName(base.absoluteFilePath("book/main.tex"));
+    doc.setEditorView(&view);
+    QCOMPARE(view.displayNameForUI(), QString("main.tex"));
+    other.setFileName(base.absoluteFilePath("slides/main.tex"));
+    documents.addDocument(&other);
+    QCOMPARE(view.displayNameForUI(), QDir::toNativeSeparators("book/main.tex"));
+    other.setFileName(base.absoluteFilePath("slides/intro.tex"));
+    QCOMPARE(view.displayNameForUI(), QString("main.tex"));
+    other.setFileName(base.absoluteFilePath("slides/main.tex"));
+    QCOMPARE(view.displayNameForUI(), QDir::toNativeSeparators("book/main.tex"));
+    documents.documents.removeAll(&other);
+    documents.invalidateUniqueDocumentNames(); // Simulate removing this stack-owned document.
+    QCOMPARE(view.displayNameForUI(), QString("main.tex"));
+    config.uniqueDocumentNames = false;
+    documents.addDocument(&other);
+    QCOMPARE(view.displayNameForUI(), QString("main.tex"));
+    config.uniqueDocumentNames = true;
+    view.editor->setFileName(base.absoluteFilePath("book/intro.tex"));
+    doc.setEditorView(&view);
+    QCOMPARE(view.displayNameForUI(), QString("intro.tex"));
+    view.editor->setFileName(QString());
+    const QString untitled = view.displayName().replace('&', "&&");
+    config.uniqueDocumentNames = true;
+    QCOMPARE(view.displayNameForUI(), untitled);
+}
 
 void LatexEditorViewTest::insertHardLineBreaks_data(){
 	QTest::addColumn<QString>("text");

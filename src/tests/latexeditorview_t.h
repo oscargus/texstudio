@@ -12,6 +12,9 @@ class LatexEditorViewTest: public QObject{
 	private:
 		LatexEditorView *edView;
 	private slots:
+		void displayNameForUI_data();
+		void displayNameForUI();
+		void displayNameForUIChanges();
 		void insertHardLineBreaks_data();
 		void insertHardLineBreaks();
 		void inMathEnvironment_data();

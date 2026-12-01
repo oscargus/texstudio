@@ -10,6 +10,7 @@ class QString;
 class LatexEditorViewConfig
 {
 public:
+	bool uniqueDocumentNames = false;
 	bool parenmatch, parenComplete;
 	bool autoindent, weakindent;
 	bool replaceIndentTabs;
