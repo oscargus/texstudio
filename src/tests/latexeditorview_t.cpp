@@ -9,6 +9,7 @@
 #include "qdocument.h"
 #include "qeditor.h"
 #include "testutil.h"
+#include "txstabwidget.h"
 #include <QtTest/QtTest>
 LatexEditorViewTest::LatexEditorViewTest(LatexEditorView* view): edView(view){}
 
@@ -86,6 +87,54 @@ void LatexEditorViewTest::displayNameForUIChanges()
     const QString untitled = view.displayName().replace('&', "&&");
     config.uniqueDocumentNames = true;
     QCOMPARE(view.displayNameForUI(), untitled);
+}
+
+void LatexEditorViewTest::wrappedTabIcons()
+{
+    LatexEditorViewConfig config = *edView->getConfig();
+    LatexDocuments documents;
+    LatexDocument doc;
+    documents.addDocument(&doc);
+    TxsTabWidget tabs;
+    LatexEditorView view(nullptr, &config, &doc);
+    doc.setEditorView(&view);
+    view.editor->setReadOnly(false);
+    tabs.insertEditor(&view);
+    tabs.setMultiRow(true);
+    tabs.resize(480, 300);
+    tabs.show();
+    auto rows = [&tabs]() { return tabs.findChildren<ChangeAwareTabBar *>(); };
+    QTRY_COMPARE(rows().size(), 2); // Canonical bar and one visible row.
+    auto *row = rows().last();
+    QTRY_COMPARE(row->tabIcon(0).cacheKey(), tabs.tabIcon(0).cacheKey());
+    const QString label = tabs.tabText(0);
+    const QString tooltip = tabs.tabToolTip(0);
+    const qint64 originalIcon = tabs.tabIcon(0).cacheKey();
+    view.editor->setReadOnly(true);
+    QVERIFY(tabs.tabIcon(0).cacheKey() != originalIcon);
+    QCOMPARE(tabs.tabText(0), label);
+    QCOMPARE(tabs.tabToolTip(0), tooltip);
+    QTRY_COMPARE(row->tabIcon(0).cacheKey(), tabs.tabIcon(0).cacheKey());
+    view.editor->setReadOnly(false);
+    QCOMPARE(tabs.tabIcon(0).cacheKey(), originalIcon);
+    QTRY_COMPARE(row->tabIcon(0).cacheKey(), originalIcon);
+
+    QVERIFY(!view.editor->isContentModified());
+    QDocumentCursor cursor = view.editor->cursor();
+    cursor.insertText("modified document");
+    QVERIFY(view.editor->isContentModified());
+    QVERIFY(tabs.tabIcon(0).cacheKey() != originalIcon);
+    QCOMPARE(tabs.tabText(0), label);
+    QCOMPARE(tabs.tabToolTip(0), tooltip);
+    QTRY_COMPARE(row->tabIcon(0).cacheKey(), tabs.tabIcon(0).cacheKey());
+
+    doc.setClean(); // Saving marks the document clean through the same operation.
+    QVERIFY(!view.editor->isContentModified());
+    QCOMPARE(tabs.tabIcon(0).cacheKey(), originalIcon);
+    QCOMPARE(tabs.tabText(0), label);
+    QCOMPARE(tabs.tabToolTip(0), tooltip);
+    QTRY_COMPARE(row->tabIcon(0).cacheKey(), originalIcon);
+    tabs.removeEditor(&view);
 }
 
 void LatexEditorViewTest::insertHardLineBreaks_data(){

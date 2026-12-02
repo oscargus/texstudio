@@ -354,6 +354,16 @@
                     </property>
                    </widget>
                   </item>
+                  <item row="12" column="0" colspan="4">
+                   <widget class="QCheckBox" name="checkBoxWrapEditorTabs">
+                    <property name="text">
+                     <string>Wrap editor tabs into multiple rows</string>
+                    </property>
+                    <property name="toolTip">
+                     <string>Show additional rows instead of scroll buttons when editor tabs do not fit. Each split editor view wraps independently.</string>
+                    </property>
+                   </widget>
+                  </item>
                  </layout>
                 </widget>
                </item>
