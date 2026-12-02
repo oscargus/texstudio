@@ -11,6 +11,7 @@ class LatexEditorViewConfig
 {
 public:
 	bool uniqueDocumentNames = false;
+	bool wrapEditorTabs = false;
 	bool parenmatch, parenComplete;
 	bool autoindent, weakindent;
 	bool replaceIndentTabs;

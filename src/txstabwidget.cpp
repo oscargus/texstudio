@@ -14,7 +14,7 @@ TxsTabWidget::TxsTabWidget(QWidget *parent) :
 	tb->setContextMenuPolicy(Qt::CustomContextMenu);
 	tb->setUsesScrollButtons(true);
     //tb->setAutoHide(true);
-	connect(tb, SIGNAL(customContextMenuRequested(QPoint)), this, SIGNAL(tabBarContextMenuRequested(QPoint)));
+	connect(tb, SIGNAL(customContextMenuRequested(QPoint)), this, SLOT(forwardTabBarContextMenu(QPoint)));
     connect(tb, SIGNAL(currentTabAboutToChange(int,int)), this, SLOT(currentTabAboutToChange(int,int)));
 	connect(tb, SIGNAL(tabLeftClicked()), this, SIGNAL(activationRequested()));
     //connect(tb, SIGNAL(middleMouseButtonPressed(int)), this, SLOT(tabCloseRequest(int)));
@@ -32,16 +32,24 @@ TxsTabWidget::TxsTabWidget(QWidget *parent) :
 
 void TxsTabWidget::moveTab(int from, int to)
 {
-	int cur = currentIndex();
-	QString text = tabText(from);
-	QWidget *wdg = widget(from);
-	removeTab(from);
-	insertTab(to, wdg, text);
-	if (cur == from) setCurrentIndex(to);
-	else if (from < to && cur >= from && cur < to)
-		setCurrentIndex(cur - 1);
-	else if (to < from && to && cur >= to && cur < from)
-		setCurrentIndex(cur + 1);
+	tabBar()->moveTab(from, to);
+}
+
+void TxsTabWidget::setMultiRow(bool enabled)
+{
+	static_cast<ChangeAwareTabBar *>(tabBar())->setMultiRow(enabled);
+}
+
+void TxsTabWidget::setTabToolTip(int index, const QString &text)
+{
+	if (tabToolTip(index) == text) return;
+	QTabWidget::setTabToolTip(index, text);
+	static_cast<ChangeAwareTabBar *>(tabBar())->scheduleRows();
+}
+
+void TxsTabWidget::forwardTabBarContextMenu(const QPoint &point)
+{
+	emit tabBarContextMenuRequested(tabBar()->mapTo(this, point));
 }
 
 QList<LatexEditorView *> TxsTabWidget::editors() const
@@ -82,7 +90,7 @@ void TxsTabWidget::setCurrentEditor(LatexEditorView *edView)
 }
 
 LatexEditorView *TxsTabWidget::editorAt(QPoint p) {
-	int index = tabBar()->tabAt(p);
+	int index = static_cast<ChangeAwareTabBar *>(tabBar())->editorTabAt(tabBar()->mapFrom(this, p));
     if (index < 0) return nullptr;
 	return qobject_cast<LatexEditorView *>(widget(index));
 }
@@ -305,6 +313,7 @@ void TxsTabWidget::updateTab(int index)
 		tooltip += tr("\nincluded document in %1").arg(rootDoc->getName());
 	}
 	setTabToolTip(index, tooltip);
+	static_cast<ChangeAwareTabBar *>(tabBar())->scheduleRows();
 }
 
 /*!
@@ -319,27 +328,5 @@ void TxsTabWidget::updateTabFromSender()
 			updateTab(i);
 			return;
 		}
-	}
-}
-
-void ChangeAwareTabBar::mousePressEvent(QMouseEvent *event)
-{
-	int current = currentIndex();
-	int toIndex = tabAt(event->pos());
-	if (event->button() == Qt::LeftButton) {
-		if (toIndex >= 0) {
-			emit currentTabAboutToChange(current, toIndex);
-		}
-	}
-	else if (event->button() == Qt::MiddleButton) {
-		int tabNr = tabAt(event->pos());
-		if (tabNr >= 0) {
-			emit middleMouseButtonPressed(tabNr);
-		}
-        event->accept();
-	}
-	QTabBar::mousePressEvent(event);
-	if (event->button() == Qt::LeftButton) {
-		emit tabLeftClicked();
 	}
 }

@@ -15,6 +15,7 @@ class LatexEditorViewTest: public QObject{
 		void displayNameForUI_data();
 		void displayNameForUI();
 		void displayNameForUIChanges();
+		void wrappedTabIcons();
 		void insertHardLineBreaks_data();
 		void insertHardLineBreaks();
 		void inMathEnvironment_data();
